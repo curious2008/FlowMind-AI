@@ -17,6 +17,48 @@ import { aiAPI } from '../services/api'
 // ── Mock AI response logic ────────────────────────────────────────────────────
 const getAIResponse = (text) => {
   const lower = text.toLowerCase()
+  if (/what.*workflows.*support|list.*workflows|supported.*workflows/.test(lower)) {
+    return `FlowMind AI supports the following enterprise workflows:
+1. Employee Onboarding (Active/Implemented)
+2. Leave Management (Prototype Ready)
+3. Payroll Processing (Prototype Ready)
+4. Recruitment (Prototype Ready)
+5. IT Asset Management (Prototype Ready)
+6. Finance Approval (Prototype Ready)
+7. Procurement (Prototype Ready)
+8. Meeting Scheduling (Prototype Ready)
+9. Task Assignment (Prototype Ready)
+10. Document Generation (Prototype Ready)
+
+You can request any of these workflows using natural language!`
+  }
+  if (/can.*automate.*payroll|automate.*payroll|payroll.*automation/.test(lower)) {
+    return `Yes! We support automating payroll through our **Payroll Processing** workflow. Here are the details:
+
+**Purpose**: Automate monthly salary calculations, tax deductions, payslip generation, and direct bank transfers for employees.
+**Departments**: Finance, HR
+**Expected Steps**:
+- Attendance & Leave Sync: Aggregate hours worked, unpaid leaves, and overtime
+- Salary Calculation: Calculate base salary, allowances, and variables
+- Tax & Deduction Processing: Process PF, professional tax, and income tax withholdings
+- Payslip Generation: Generate and securely email digital payslips
+- Bank Transfer: Trigger bulk transfer file processing for salary release
+**Duration**: 3-5 business days
+**Status**: Prototype Ready`
+  }
+  if (/can.*automate.*recruitment|automate.*recruitment|recruitment.*automation/.test(lower)) {
+    return `Yes! We support automating recruitment through our **Recruitment** workflow. Here are the details:
+
+**Purpose**: Track candidate lifecycle from job posting, resume screening, technical interviews, background checks to generating the job offer.
+**Departments**: HR, Hiring Managers, Finance
+**Expected Steps**:
+- Requisition Approval: Hiring Manager requests position opening, approved by Finance
+- Sourcing & Screening: Post to job boards, screen incoming resumes using AI screening
+- Interview Stages: Schedule and conduct HR, technical, and leadership interviews
+- Offer Generation: Formulate compensation packages and generate digital offer letters
+**Duration**: 15-30 business days
+**Status**: Prototype Ready`
+  }
   if (/document|upload|file|aadhar|pan|passport|certificate|letter/.test(lower))
     return 'You need to upload: Aadhar Card, PAN Card, Passport, Degree Certificate, Experience Certificate, and Offer Letter. All files should be PDF or JPG under 10 MB. Head to the Document Center to get started!'
   if (/long|duration|days|weeks|timeline|complete|finish|how.*time/.test(lower))

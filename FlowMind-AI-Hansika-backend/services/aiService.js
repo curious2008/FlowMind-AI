@@ -15,7 +15,47 @@ const getChatResponse = async (message, context = {}) => {
   const lower = message.toLowerCase();
   let textResponse = '';
   
-  if (/document|upload|file|aadhar|pan|passport|certificate|letter/.test(lower)) {
+  if (/what.*workflows.*support|list.*workflows|supported.*workflows/.test(lower)) {
+    const { WORKFLOW_CATALOG } = require('../constants/workflowCatalog');
+    const workflowList = WORKFLOW_CATALOG.map((w, index) => `${index + 1}. ${w.workflow_name} (${w.implemented ? 'Active/Implemented' : 'Prototype Ready'})`).join('\n');
+    textResponse = `FlowMind AI supports the following enterprise workflows:\n\n${workflowList}\n\nYou can request any of these workflows using natural language!`;
+  } else if (
+    /approve.*leave|request.*leave|leave.*approval|submit.*leave/.test(lower) ||
+    /generate.*payroll|process.*payroll|run.*payroll/.test(lower) ||
+    /start.*recruitment|create.*recruitment|hiring.*pipeline/.test(lower) ||
+    /create.*onboarding|register.*employee|start.*onboarding/.test(lower) ||
+    /request.*asset|allocate.*asset|assign.*laptop/.test(lower) ||
+    /procure|purchase.*order|procurement.*request/.test(lower) ||
+    /schedule.*meeting|book.*room|meeting.*automation/.test(lower) ||
+    /it.*request|itservice|password.*reset|software.*install/.test(lower) ||
+    /task.*automation|assign.*task|create.*task/.test(lower)
+  ) {
+    const workflowService = require("./workflowService");
+    try {
+      const resultWf = await workflowService.startUniversalWorkflow(message);
+      textResponse = `🎉 **Workflow successfully launched!**\n\nI classified your command and initialized the **${resultWf.workflow_name}** workflow (ID: \`${resultWf.id}\`).\n\nThe AI coordinator has scheduled tasks for the relevant departments. The execution is currently tracked live on the dashboard.`;
+    } catch (err) {
+      textResponse = `⚠️ Failed to initialize workflow: ${err.message}. Please verify the command details and try again.`;
+    }
+  } else if (/can.*automate.*payroll|automate.*payroll|payroll.*automation/.test(lower)) {
+    const { WORKFLOW_CATALOG } = require('../constants/workflowCatalog');
+    const payrollWf = WORKFLOW_CATALOG.find(w => w.id === 'payroll_processing');
+    if (payrollWf) {
+      const stepsList = payrollWf.estimated_steps.map(s => `- ${s.name}: ${s.desc}`).join('\n');
+      textResponse = `Yes! We support automating payroll through our **Payroll Processing** workflow. Here are the details:\n\n**Purpose**: ${payrollWf.description}\n**Departments**: ${payrollWf.departments.join(', ')}\n**Expected Steps**:\n${stepsList}\n**Duration**: ${payrollWf.estimated_duration}\n**Status**: ${payrollWf.status}`;
+    } else {
+      textResponse = `Yes, we support Payroll Processing. It is currently available as a workflow prototype and is "Prototype Ready".`;
+    }
+  } else if (/can.*automate.*recruitment|automate.*recruitment|recruitment.*automation/.test(lower)) {
+    const { WORKFLOW_CATALOG } = require('../constants/workflowCatalog');
+    const recruitmentWf = WORKFLOW_CATALOG.find(w => w.id === 'recruitment');
+    if (recruitmentWf) {
+      const stepsList = recruitmentWf.estimated_steps.map(s => `- ${s.name}: ${s.desc}`).join('\n');
+      textResponse = `Yes! We support automating recruitment through our **Recruitment** workflow. Here are the details:\n\n**Purpose**: ${recruitmentWf.description}\n**Departments**: ${recruitmentWf.departments.join(', ')}\n**Expected Steps**:\n${stepsList}\n**Duration**: ${recruitmentWf.estimated_duration}\n**Status**: ${recruitmentWf.status}`;
+    } else {
+      textResponse = `Yes, we support Recruitment automation. It is currently available as a workflow prototype and is "Prototype Ready".`;
+    }
+  } else if (/document|upload|file|aadhar|pan|passport|certificate|letter/.test(lower)) {
     textResponse = 'You need to upload: Aadhar Card, PAN Card, Passport, Degree Certificate, Experience Certificate, and Offer Letter. All files should be PDF or JPG under 10 MB. Head to the Document Center to get started!';
   } else if (/long|duration|days|weeks|timeline|complete|finish|how.*time/.test(lower)) {
     textResponse = 'The typical onboarding process takes 7–10 business days from document submission to orientation. Your progress is tracked in real-time on the dashboard. 📅';

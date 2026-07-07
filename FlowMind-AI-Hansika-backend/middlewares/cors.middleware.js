@@ -41,8 +41,8 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    // In development, be more permissive (localhost on any port)
-    if (env.isDev && origin.startsWith("http://localhost")) {
+    // In development, be more permissive (localhost on any port or vercel domains)
+    if (env.isDev && (origin.startsWith("http://localhost") || origin.includes("vercel.app"))) {
       return callback(null, true);
     }
 

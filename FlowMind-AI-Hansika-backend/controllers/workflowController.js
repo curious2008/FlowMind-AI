@@ -294,6 +294,19 @@ class WorkflowController {
       next(error);
     }
   }
+
+  async handleN8nCallback(req, res, next) {
+    try {
+      const result = await workflowService.handleN8nCallback(req.body);
+      return res.status(200).json({
+        success: true,
+        message: "Callback processed successfully",
+        data: result
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new WorkflowController();

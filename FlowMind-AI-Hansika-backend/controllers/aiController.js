@@ -199,6 +199,18 @@ const updateStatus = async (req, res, next) => {
   }
 };
 
+/**
+ * Retrieves the centralized workflow catalog.
+ */
+const getWorkflowCatalog = async (req, res, next) => {
+  try {
+    const { WORKFLOW_CATALOG } = require('../constants/workflowCatalog');
+    return sendSuccess(res, 'Workflow catalog retrieved successfully', WORKFLOW_CATALOG);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   processCommand,
   parseCommand,
@@ -206,4 +218,5 @@ module.exports = {
   getAgentsList,
   getAgent,
   updateStatus,
+  getWorkflowCatalog,
 };

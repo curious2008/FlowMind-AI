@@ -14,6 +14,8 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
+  Cpu,
+  Clock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { employeesAPI, aiAPI } from "../services/api";
@@ -102,6 +104,7 @@ export default function EmployeeRegistration() {
   const [success, setSuccess] = useState(null)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+  const [intentResult, setIntentResult] = useState(null)
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -141,35 +144,42 @@ export default function EmployeeRegistration() {
         throw new Error(payload?.error?.message || "Failed to extract information from the command.");
       }
       
-      const ext = payload.informationExtraction?.extractedInformation;
-      if (!ext) {
-        throw new Error("No structured information could be extracted.");
+      setIntentResult(payload);
+
+      if (payload.implemented) {
+        const ext = payload.informationExtraction?.extractedInformation;
+        if (!ext) {
+          throw new Error("No structured information could be extracted.");
+        }
+
+        let email = ext.email;
+        if (!email && ext.employeeName) {
+          const first = ext.employeeName.trim().split(/\s+/)[0].toLowerCase();
+          email = `${first}@company.com`;
+        }
+
+        const parsedForm = {
+          employee_name: ext.employeeName || "",
+          employee_email: email || "",
+          phone: ext.phone || "",
+          role: ext.role || "",
+          department: mapDepartment(ext.department),
+          joining_date: parseJoiningDate(ext.joiningDate),
+          salary: parseSalary(ext.salary),
+          manager_name: ext.reportingManager || "",
+          employee_status: "Pending",
+        };
+
+        setForm(parsedForm);
+        setSuccess("AI Intent classified and employee details autofilled successfully! Please review below.");
+      } else {
+        setSuccess(`AI Intent classified: "${payload.workflowDetection?.workflow || payload.workflow}". This is a prototype workflow.`);
       }
-
-      let email = ext.email;
-      if (!email && ext.employeeName) {
-        const first = ext.employeeName.trim().split(/\s+/)[0].toLowerCase();
-        email = `${first}@company.com`;
-      }
-
-      const parsedForm = {
-        employee_name: ext.employeeName || "",
-        employee_email: email || "",
-        phone: ext.phone || "",
-        role: ext.role || "",
-        department: mapDepartment(ext.department),
-        joining_date: parseJoiningDate(ext.joiningDate),
-        salary: parseSalary(ext.salary),
-        manager_name: ext.reportingManager || "",
-        employee_status: "Pending",
-      };
-
-      setForm(parsedForm);
-      setSuccess("AI Autofill completed successfully! Please review the details below.");
     } catch (err) {
       console.error("AI Autofill error:", err);
       const msg = err?.response?.data?.message || err.message || "AI Autofill failed. Please check the command and try again.";
       setError(msg);
+      setIntentResult(null);
     } finally {
       setAiLoading(false);
     }
@@ -277,6 +287,36 @@ export default function EmployeeRegistration() {
               rows={4}
               className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-slate-50 font-[Inter] resize-none"
             />
+
+            {/* Intent Classification Details */}
+            {intentResult && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 p-4 rounded-xl border border-slate-100 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-4"
+              >
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Detected Intent</span>
+                  <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <Sparkles size={14} className="text-purple-600 animate-pulse" />
+                    {intentResult.workflowDetection?.intent || "Unknown"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">AI Confidence</span>
+                  <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    {Math.round((intentResult.workflowDetection?.confidence || 0) * 100)}%
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Selected Workflow</span>
+                  <span className="text-sm font-semibold text-purple-700 font-medium">
+                    {intentResult.workflowDetection?.workflow || "Unknown"}
+                  </span>
+                </div>
+              </motion.div>
+            )}
           </div>
         </Card>
       </motion.div>
@@ -303,225 +343,294 @@ export default function EmployeeRegistration() {
           <AlertCircle size={20} className="flex-shrink-0 mt-0.5" />
           <p className="text-sm font-medium">{error}</p>
         </motion.div>
+      )}      {/* Beautiful Workflow Preview Card for Prototype Workflows */}
+      {intentResult && !intentResult.implemented && intentResult.preview && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+          <Card className="border-2 border-purple-100 shadow-lg">
+            <Card.Header border className="bg-gradient-to-r from-purple-50 to-white">
+              <div className="flex items-center justify-between w-full">
+                <div className="flex items-center gap-2">
+                  <Cpu className="text-purple-600" size={20} />
+                  <Card.Title className="text-purple-900 font-bold">Workflow Detected: {intentResult.preview.workflow_name}</Card.Title>
+                </div>
+                <span className="bg-blue-50 text-blue-700 border border-blue-200 animate-pulse px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                  {intentResult.preview.status}
+                </span>
+              </div>
+            </Card.Header>
+            <div className="p-6 space-y-6">
+              {/* Purpose */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Purpose</h4>
+                <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">
+                  {intentResult.preview.description}
+                </p>
+              </div>
+
+              {/* Grid for duration and departments */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Estimated Duration</h4>
+                  <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <Clock size={16} className="text-blue-500" />
+                    <span className="text-sm font-semibold text-slate-700">{intentResult.preview.estimated_duration}</span>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Departments Involved</h4>
+                  <div className="flex flex-wrap gap-2 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    {intentResult.preview.departments.map((dept) => (
+                      <span key={dept} className="text-xs font-semibold px-3 py-1 bg-purple-50 text-purple-700 rounded-full border border-purple-100">
+                        {dept}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Expected Steps */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Expected Execution Steps</h4>
+                <div className="space-y-3">
+                  {intentResult.preview.estimated_steps.map((step, idx) => (
+                    <div key={idx} className="flex items-start gap-4 p-3 bg-white border border-slate-100 hover:border-purple-100 rounded-xl transition-all shadow-sm">
+                      <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                        {idx + 1}
+                      </div>
+                      <div>
+                        <h5 className="text-sm font-bold text-slate-800">{step.name}</h5>
+                        <p className="text-xs text-slate-500 mt-0.5">{step.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
       )}
 
-      {/* Personal Information */}
-      <motion.div variants={fadeUp} initial="hidden" animate="show">
-        <Card>
-          <Card.Header border>
-            <Card.Title>Personal Information</Card.Title>
-          </Card.Header>
+      {/* If intent is implemented OR no command run yet, show the normal forms */}
+      {(!intentResult || intentResult.implemented) && (
+        <>
+          {/* Personal Information */}
+          <motion.div variants={fadeUp} initial="hidden" animate="show">
+            <Card>
+              <Card.Header border>
+                <Card.Title>Personal Information</Card.Title>
+              </Card.Header>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
 
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Full Name <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <User size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  name="employee_name"
-                  value={form.employee_name}
-                  onChange={handleChange}
-                  placeholder="Enter employee name"
-                  className={inputClass('employee_name')}
-                />
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <User size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      name="employee_name"
+                      value={form.employee_name}
+                      onChange={handleChange}
+                      placeholder="Enter employee name"
+                      className={inputClass('employee_name')}
+                    />
+                  </div>
+                  {fieldErrors.employee_name && <p className="text-red-500 text-xs mt-1">{fieldErrors.employee_name}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Email <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="email"
+                      name="employee_email"
+                      value={form.employee_email}
+                      onChange={handleChange}
+                      placeholder="employee@company.com"
+                      className={inputClass('employee_email')}
+                    />
+                  </div>
+                  {fieldErrors.employee_email && <p className="text-red-500 text-xs mt-1">{fieldErrors.employee_email}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">Phone Number</label>
+                  <div className="relative">
+                    <Phone size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      name="phone"
+                      value={form.phone}
+                      onChange={handleChange}
+                      placeholder="+91 9876543210"
+                      className={inputClass('phone')}
+                    />
+                  </div>
+                </div>
+
               </div>
-              {fieldErrors.employee_name && <p className="text-red-500 text-xs mt-1">{fieldErrors.employee_name}</p>}
-            </div>
+            </Card>
+          </motion.div>
 
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Email <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Mail size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="email"
-                  name="employee_email"
-                  value={form.employee_email}
-                  onChange={handleChange}
-                  placeholder="employee@company.com"
-                  className={inputClass('employee_email')}
-                />
+          {/* Employment Details */}
+          <motion.div variants={fadeUp} initial="hidden" animate="show">
+            <Card>
+              <Card.Header border>
+                <Card.Title>Employment Details</Card.Title>
+              </Card.Header>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Department <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Building2 size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <select
+                      name="department"
+                      value={form.department}
+                      onChange={handleChange}
+                      className={inputClass('department')}
+                    >
+                      <option value="Engineering">Engineering</option>
+                      <option value="HR">Human Resources</option>
+                      <option value="Finance">Finance</option>
+                      <option value="IT">IT</option>
+                      <option value="Marketing">Marketing</option>
+                      <option value="Operations">Operations</option>
+                      <option value="Sales">Sales</option>
+                      <option value="Admin">Administration</option>
+                    </select>
+                  </div>
+                  {fieldErrors.department && <p className="text-red-500 text-xs mt-1">{fieldErrors.department}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Role / Position <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Briefcase size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      name="role"
+                      value={form.role}
+                      onChange={handleChange}
+                      placeholder="Software Engineer"
+                      className={inputClass('role')}
+                    />
+                  </div>
+                  {fieldErrors.role && <p className="text-red-500 text-xs mt-1">{fieldErrors.role}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Joining Date <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Calendar size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="date"
+                      name="joining_date"
+                      value={form.joining_date}
+                      onChange={handleChange}
+                      className={inputClass('joining_date')}
+                    />
+                  </div>
+                  {fieldErrors.joining_date && <p className="text-red-500 text-xs mt-1">{fieldErrors.joining_date}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">Reporting Manager</label>
+                  <div className="relative">
+                    <Users size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      name="manager_name"
+                      value={form.manager_name}
+                      onChange={handleChange}
+                      placeholder="Manager Name"
+                      className={inputClass('manager_name')}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">
+                    Salary (₹) <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <IndianRupee size={18} className="absolute left-3 top-3.5 text-slate-400" />
+                    <input
+                      type="number"
+                      name="salary"
+                      value={form.salary}
+                      onChange={handleChange}
+                      placeholder="1200000"
+                      min="0"
+                      className={inputClass('salary')}
+                    />
+                  </div>
+                  {fieldErrors.salary && <p className="text-red-500 text-xs mt-1">{fieldErrors.salary}</p>}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700 mb-2 block">Initial Status</label>
+                  <select
+                    name="employee_status"
+                    value={form.employee_status}
+                    onChange={handleChange}
+                    className={inputClassNoIcon('employee_status')}
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+
               </div>
-              {fieldErrors.employee_email && <p className="text-red-500 text-xs mt-1">{fieldErrors.employee_email}</p>}
-            </div>
+            </Card>
+          </motion.div>
 
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Phone Number</label>
-              <div className="relative">
-                <Phone size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  name="phone"
-                  value={form.phone}
-                  onChange={handleChange}
-                  placeholder="+91 9876543210"
-                  className={inputClass('phone')}
-                />
-              </div>
-            </div>
-
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* Employment Details */}
-      <motion.div variants={fadeUp} initial="hidden" animate="show">
-        <Card>
-          <Card.Header border>
-            <Card.Title>Employment Details</Card.Title>
-          </Card.Header>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Department <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Building2 size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <select
-                  name="department"
-                  value={form.department}
-                  onChange={handleChange}
-                  className={inputClass('department')}
-                >
-                  <option value="Engineering">Engineering</option>
-                  <option value="HR">Human Resources</option>
-                  <option value="Finance">Finance</option>
-                  <option value="IT">IT</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Operations">Operations</option>
-                  <option value="Sales">Sales</option>
-                  <option value="Admin">Administration</option>
-                </select>
-              </div>
-              {fieldErrors.department && <p className="text-red-500 text-xs mt-1">{fieldErrors.department}</p>}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Role / Position <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Briefcase size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  name="role"
-                  value={form.role}
-                  onChange={handleChange}
-                  placeholder="Software Engineer"
-                  className={inputClass('role')}
-                />
-              </div>
-              {fieldErrors.role && <p className="text-red-500 text-xs mt-1">{fieldErrors.role}</p>}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Joining Date <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Calendar size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="date"
-                  name="joining_date"
-                  value={form.joining_date}
-                  onChange={handleChange}
-                  className={inputClass('joining_date')}
-                />
-              </div>
-              {fieldErrors.joining_date && <p className="text-red-500 text-xs mt-1">{fieldErrors.joining_date}</p>}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Reporting Manager</label>
-              <div className="relative">
-                <Users size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  name="manager_name"
-                  value={form.manager_name}
-                  onChange={handleChange}
-                  placeholder="Manager Name"
-                  className={inputClass('manager_name')}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Salary (₹) <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <IndianRupee size={18} className="absolute left-3 top-3.5 text-slate-400" />
-                <input
-                  type="number"
-                  name="salary"
-                  value={form.salary}
-                  onChange={handleChange}
-                  placeholder="1200000"
-                  min="0"
-                  className={inputClass('salary')}
-                />
-              </div>
-              {fieldErrors.salary && <p className="text-red-500 text-xs mt-1">{fieldErrors.salary}</p>}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Initial Status</label>
-              <select
-                name="employee_status"
-                value={form.employee_status}
-                onChange={handleChange}
-                className={inputClassNoIcon('employee_status')}
-              >
-                <option value="Pending">Pending</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Completed">Completed</option>
-              </select>
-            </div>
-
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* Submit Button */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="flex justify-end gap-3"
-      >
-        <button
-          type="button"
-          onClick={() => { setForm(INITIAL_FORM); setFieldErrors({}); setError(null); }}
-          className="px-6 py-3 rounded-xl border border-slate-300 text-slate-600 font-medium hover:bg-slate-50 transition"
-        >
-          Reset
-        </button>
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-3 rounded-xl font-medium hover:opacity-90 transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {loading ? (
-            <>
-              <Loader2 size={18} className="animate-spin" />
-              Registering...
-            </>
-          ) : (
-            <>
-              <UserPlus size={18} />
-              Register Employee
-            </>
-          )}
-        </button>
-      </motion.div>
-
+          {/* Submit Button */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex justify-end gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => { setForm(INITIAL_FORM); setFieldErrors({}); setError(null); setIntentResult(null); }}
+              className="px-6 py-3 rounded-xl border border-slate-300 text-slate-600 font-medium hover:bg-slate-50 transition"
+            >
+              Reset
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-3 rounded-xl font-medium hover:opacity-90 transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  Registering...
+                </>
+              ) : (
+                <>
+                  <UserPlus size={18} />
+                  Register Employee
+                </>
+              )}
+            </button>
+          </motion.div>
+        </>
+      )}
     </form>
   );
 }

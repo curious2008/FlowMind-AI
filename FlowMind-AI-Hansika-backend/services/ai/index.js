@@ -18,6 +18,9 @@ const { planWorkflow } = require("./workflowPlanner");
 const { generateDepartmentTasks } = require("./taskGenerator");
 const { generateRecommendations } = require("./recommendationEngine");
 const { generateDocuments } = require("./documentGenerator");
+const { analyzeApprovals } = require("./approvalAgent");
+const { generateNotifications } = require("./notificationAgent");
+const { evaluateAnalytics } = require("./analyticsAgent");
 const { processCommand } = require("./flowMindAIEngine");
 
 module.exports = {
@@ -31,6 +34,9 @@ module.exports = {
   generateDepartmentTasks,
   generateRecommendations,
   generateDocuments,
+  analyzeApprovals,
+  generateNotifications,
+  evaluateAnalytics,
   processCommand,
   config: aiConfig,
   errors: aiErrors,

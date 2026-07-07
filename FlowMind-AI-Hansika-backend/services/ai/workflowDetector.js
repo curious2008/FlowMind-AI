@@ -24,14 +24,15 @@ const {
 /** @type {Readonly<Record<string, string>>} */
 const WORKFLOW_CATALOG = Object.freeze({
   employee_onboarding: "Employee Onboarding",
-  leave_approval: "Leave Approval",
-  purchase_request: "Purchase Request",
-  expense_claim: "Expense Claim",
-  vendor_onboarding: "Vendor Onboarding",
-  customer_refund: "Customer Refund",
-  asset_request: "Asset Request",
-  business_travel: "Business Travel",
-  performance_review: "Performance Review",
+  leave_management: "Leave Management",
+  payroll_processing: "Payroll Processing",
+  recruitment: "Recruitment",
+  it_asset_management: "Asset Management",
+  procurement: "Procurement Approval",
+  finance_approval: "Finance Approval",
+  meeting_scheduling: "Meeting Automation",
+  it_service_request: "IT Service Request",
+  general_task_automation: "General Task Automation",
   unknown: "Unknown",
 });
 
@@ -44,15 +45,53 @@ const DETECTION_GENERATION_CONFIG = Object.freeze({
   maxOutputTokens: 1024,
 });
 
-// ─── Prompt ───────────────────────────────────────────────────────────────────
+// ─── Intent Helper Mapping ───────────────────────────────────────────────────
 
 /**
- * Build the workflow catalogue section for the detection prompt.
+ * Maps a natural language intent or workflow name to our catalog keys.
+ * @param {string} intent 
+ * @param {string} workflowName 
  * @returns {string}
  */
-const buildWorkflowCatalogPrompt = () => SUPPORTED_WORKFLOWS.map(
-  (workflowId) => `- ${workflowId}: ${WORKFLOW_CATALOG[workflowId]}`
-).join("\n");
+const mapIntentToWorkflowKey = (intent, workflowName) => {
+  const normIntent = String(intent || "").replace(/[^a-zA-Z]/g, "").toLowerCase();
+  const normName = String(workflowName || "").replace(/[^a-zA-Z]/g, "").toLowerCase();
+
+  if (normIntent.includes("onboarding") || normName.includes("onboarding")) {
+    return "employee_onboarding";
+  }
+  if (normIntent.includes("leave") || normName.includes("leave")) {
+    return "leave_management";
+  }
+  if (normIntent.includes("payroll") || normName.includes("payroll")) {
+    return "payroll_processing";
+  }
+  if (normIntent.includes("recruit") || normName.includes("recruit")) {
+    return "recruitment";
+  }
+  if (normIntent.includes("asset") || normName.includes("asset") || normIntent.includes("itasset") || normName.includes("itasset")) {
+    return "it_asset_management";
+  }
+  if (normIntent.includes("procure") || normName.includes("procure")) {
+    return "procurement";
+  }
+  if (normIntent.includes("finance") || normName.includes("finance")) {
+    return "finance_approval";
+  }
+  if (normIntent.includes("meeting") || normName.includes("meeting") || normIntent.includes("schedul") || normName.includes("schedul") || normIntent.includes("automat") || normName.includes("automat")) {
+    return "meeting_scheduling";
+  }
+  if (normIntent.includes("itservice") || normName.includes("itservice") || normIntent.includes("service") || normName.includes("service")) {
+    return "it_service_request";
+  }
+  if (normIntent.includes("task") || normName.includes("task") || normIntent.includes("assign") || normName.includes("assign") || normIntent.includes("general") || normName.includes("general")) {
+    return "general_task_automation";
+  }
+  
+  return "unknown";
+};
+
+// ─── Prompt ───────────────────────────────────────────────────────────────────
 
 /**
  * Build the system prompt for workflow detection.
@@ -60,29 +99,35 @@ const buildWorkflowCatalogPrompt = () => SUPPORTED_WORKFLOWS.map(
  * @param {object} extractedInformation
  * @returns {string}
  */
-const buildDetectionPrompt = (command, extractedInformation) => `You are an enterprise workflow detection engine for FlowMind AI.
+const buildDetectionPrompt = (command, extractedInformation) => `You are an enterprise intent and workflow classification engine for FlowMind AI.
 
-Determine which workflow should execute based on the business command and extracted information.
+Classify the user's natural language command into the correct business process.
+
+WORKFLOW INTENTS:
+1. EmployeeOnboarding: For hiring new employees, setting up their details, registering new staff, onboarding them. (Key: employee_onboarding)
+2. LeaveManagement: For requesting leave, PTO, vacation, time off, approving leave. (Key: leave_management)
+3. PayrollProcessing: For calculating salary, generating payroll, processing payslips, bank salary transfers. (Key: payroll_processing)
+4. Recruitment: For hiring pipelines, interview scheduling, sourcing candidates, job postings, candidate offers. (Key: recruitment)
+5. ITAssetManagement: For allocating laptops, IT hardware requests, assigning software/devices. (Key: it_asset_management)
+6. Procurement: For ordering supplies, vendor bidding, purchasing equipment. (Key: procurement)
+7. FinanceApproval: For purchase requests, expense claims, invoice approvals, budget releases. (Key: finance_approval)
+8. MeetingScheduling: For booking rooms, coordinating calendar invites, scheduling syncs, meeting automation. (Key: meeting_scheduling)
+9. ITServiceRequest: For technical requests, support tickets, account setup or resets. (Key: it_service_request)
+10. GeneralTaskAutomation: For general task automation, tracking assignees, todo items. (Key: general_task_automation)
 
 RULES:
-- Return ONLY valid JSON. No markdown, no code fences, no explanation outside JSON.
-- Use AI reasoning to select the best matching workflow.
-- Do NOT rely on simple keyword matching alone — consider full business context.
-- workflow must be one of the supported workflow identifiers listed below.
-- displayName must exactly match the display name for the selected workflow.
-- confidence must be a number between 0 and 1 reflecting classification certainty.
-- reasoning must be a concise sentence explaining why this workflow was selected.
-- If no workflow clearly applies, use workflow "unknown" with displayName "Unknown".
-
-Supported workflows:
-${buildWorkflowCatalogPrompt()}
+- Return ONLY valid JSON. No markdown code fences, no preamble, no tailing explanation.
+- Choose the most matching workflow intent.
+- Ensure confidence is between 0 and 1 (e.g. 0.98).
+- Ensure reasoning is a short explanation of why the intent matches.
+- If the request does not match any of these intents, return "Unknown" for intent and workflow, with a lower confidence.
 
 Required JSON shape:
 {
-  "workflow": "employee_onboarding",
-  "displayName": "Employee Onboarding",
-  "confidence": 0.0,
-  "reasoning": "string"
+  "intent": "EmployeeOnboarding",
+  "confidence": 0.98,
+  "reason": "Hiring a new employee",
+  "workflow": "Employee Onboarding"
 }
 
 Business command:
@@ -145,31 +190,6 @@ const validateWorkflow = (workflow) => {
 };
 
 /**
- * Validate displayName field.
- * @param {unknown} displayName
- * @param {string} workflow
- */
-const validateDisplayName = (displayName, workflow) => {
-  if (typeof displayName !== "string" || displayName.trim() === "") {
-    throw new AIValidationError("displayName must be a non-empty string.", {
-      field: "displayName",
-      received: displayName,
-    });
-  }
-
-  const expectedDisplayName = WORKFLOW_CATALOG[workflow];
-
-  if (displayName.trim() !== expectedDisplayName) {
-    throw new AIValidationError("displayName must match the selected workflow.", {
-      field: "displayName",
-      received: displayName,
-      expected: expectedDisplayName,
-      workflow,
-    });
-  }
-};
-
-/**
  * Validate confidence field.
  * @param {unknown} confidence
  */
@@ -190,19 +210,6 @@ const validateConfidence = (confidence) => {
 };
 
 /**
- * Validate reasoning field.
- * @param {unknown} reasoning
- */
-const validateReasoning = (reasoning) => {
-  if (typeof reasoning !== "string" || reasoning.trim() === "") {
-    throw new AIValidationError("reasoning must be a non-empty string.", {
-      field: "reasoning",
-      received: reasoning,
-    });
-  }
-};
-
-/**
  * Validate the full workflow detection result structure.
  * @param {unknown} result
  * @returns {object}
@@ -215,18 +222,23 @@ const validateDetectionResult = (result) => {
     });
   }
 
-  const workflow = typeof result.workflow === "string" ? result.workflow.trim() : result.workflow;
+  const rawIntent = result.intent || result.workflow || "";
+  const rawWorkflow = result.workflow || result.intent || "";
+  const confidence = result.confidence ?? 0.0;
+  const reasoning = result.reason || result.reasoning || "";
 
-  validateWorkflow(workflow);
-  validateDisplayName(result.displayName, workflow);
-  validateConfidence(result.confidence);
-  validateReasoning(result.reasoning);
+  const workflowKey = mapIntentToWorkflowKey(rawIntent, rawWorkflow);
+
+  validateWorkflow(workflowKey);
+  validateConfidence(confidence);
 
   return {
-    workflow,
-    displayName: WORKFLOW_CATALOG[workflow],
-    confidence: result.confidence,
-    reasoning: result.reasoning.trim(),
+    workflow: workflowKey,
+    displayName: WORKFLOW_CATALOG[workflowKey],
+    confidence: confidence,
+    reasoning: reasoning.trim(),
+    intent: rawIntent,
+    reason: reasoning.trim(),
   };
 };
 
@@ -300,7 +312,9 @@ const throwEngineFailure = (response) => {
  *   workflow: string,
  *   displayName: string,
  *   confidence: number,
- *   reasoning: string
+ *   reasoning: string,
+ *   intent: string,
+ *   reason: string
  * }>}
  */
 const detectWorkflow = async (input) => {

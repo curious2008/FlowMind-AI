@@ -19,5 +19,6 @@ router.get("/:id/priority", validateIdParam, workflowController.getWorkflowPrior
 router.get("/:id/timeline", validateIdParam, workflowController.getWorkflowTimeline);
 router.get("/:id/summary", validateIdParam, workflowController.getWorkflowSummary);
 router.post("/:id/retry-automation", validateIdParam, workflowController.retryAutomation);
+router.post("/n8n-callback", workflowController.handleN8nCallback);
 
 module.exports = router;

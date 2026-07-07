@@ -195,15 +195,39 @@ export default function Workflow() {
         const wf = detailRes.data?.data;
         if (wf) {
           setCurrentWf(wf);
-          const uiSteps = [
-            { id: 1, label: "HR Verification", icon: UserCheck, status: wf.hr_verification_status || "completed", desc: "Initial profile and eligibility check", completedBy: wf.hr_verified_by, completedAt: wf.hr_verified_at, remarks: wf.hr_remarks },
-            { id: 2, label: "Document Upload", icon: FileText, status: wf.document_upload_status || "completed", desc: "Employee uploads required documents", completedAt: wf.documents_uploaded_at },
-            { id: 3, label: "AI Verification", icon: Cpu, status: wf.ai_verification_status || "active", desc: "AI validates document authenticity", remarks: wf.ai_remarks },
-            { id: 4, label: "Manager Approval", icon: UserCheck, status: wf.manager_approval_status || "pending", desc: "Department manager reviews and approves", remarks: wf.manager_remarks },
-            { id: 5, label: "IT Setup", icon: Monitor, status: wf.it_setup_status || "pending", desc: "Laptop, accounts, and tools provisioned", remarks: wf.it_remarks },
-            { id: 6, label: "Orientation", icon: BookOpen, status: wf.orientation_status || "pending", desc: "Company culture and policy orientation", remarks: wf.orientation_remarks },
-            { id: 7, label: "Completed", icon: CheckCircle2, status: wf.workflow_status === "Completed" ? "completed" : wf.workflow_status === "Pending Automation" ? "pending" : "active", desc: "Onboarding process finalized" }
-          ];
+          const uiSteps = (wf.tasks && wf.tasks.length > 0)
+            ? wf.tasks.map((task, idx) => {
+                let icon = UserCheck;
+                const nameLower = task.task_name.toLowerCase();
+                if (nameLower.includes("verification") || nameLower.includes("validate") || nameLower.includes("audit") || nameLower.includes("check")) {
+                  icon = Cpu;
+                } else if (nameLower.includes("document") || nameLower.includes("upload") || nameLower.includes("letter") || nameLower.includes("payslip")) {
+                  icon = FileText;
+                } else if (nameLower.includes("setup") || nameLower.includes("laptop") || nameLower.includes("account") || nameLower.includes("email")) {
+                  icon = Monitor;
+                } else if (nameLower.includes("orientation") || nameLower.includes("welcome") || nameLower.includes("mentor")) {
+                  icon = BookOpen;
+                }
+                
+                return {
+                  id: idx + 1,
+                  label: task.task_name,
+                  icon,
+                  status: task.status === "Completed" ? "completed" : (task.status === "In Progress" ? "active" : "pending"),
+                  desc: task.task_description,
+                  completedAt: task.updated_at ? task.updated_at.split("T")[0] : null,
+                  remarks: task.remarks || ""
+                };
+              })
+            : [
+                { id: 1, label: "HR Verification", icon: UserCheck, status: wf.hr_verification_status || "completed", desc: "Initial profile and eligibility check", completedBy: wf.hr_verified_by, completedAt: wf.hr_verified_at, remarks: wf.hr_remarks },
+                { id: 2, label: "Document Upload", icon: FileText, status: wf.document_upload_status || "completed", desc: "Employee uploads required documents", completedAt: wf.documents_uploaded_at },
+                { id: 3, label: "AI Verification", icon: Cpu, status: wf.ai_verification_status || "active", desc: "AI validates document authenticity", remarks: wf.ai_remarks },
+                { id: 4, label: "Manager Approval", icon: UserCheck, status: wf.manager_approval_status || "pending", desc: "Department manager reviews and approves", remarks: wf.manager_remarks },
+                { id: 5, label: "IT Setup", icon: Monitor, status: wf.it_setup_status || "pending", desc: "Laptop, accounts, and tools provisioned", remarks: wf.it_remarks },
+                { id: 6, label: "Orientation", icon: BookOpen, status: wf.orientation_status || "pending", desc: "Company culture and policy orientation", remarks: wf.orientation_remarks },
+                { id: 7, label: "Completed", icon: CheckCircle2, status: wf.workflow_status === "Completed" ? "completed" : wf.workflow_status === "Pending Automation" ? "pending" : "active", desc: "Onboarding process finalized" }
+              ];
           setStepsState(uiSteps);
           const activeIndex = uiSteps.findIndex(s => s.status === "active");
           if (activeIndex !== -1) {
@@ -290,9 +314,9 @@ export default function Workflow() {
         <motion.div variants={itemVariants} className="mb-8">
           <div className="flex items-center gap-3 mb-1">
             <div className="w-1 h-8 bg-blue-600 rounded-full"/>
-            <h1 className="text-2xl font-bold text-slate-900 font-[Poppins]">Onboarding Workflow</h1>
+            <h1 className="text-2xl font-bold text-slate-900 font-[Poppins]">{currentWf?.workflow_name || "Workflow Execution Plan"}</h1>
           </div>
-          <p className="text-slate-500 ml-4">Manage employee onboarding stages</p>
+          <p className="text-slate-500 ml-4">{currentWf?.workflow_types?.workflow_name || "Manage autonomous business stages"}</p>
         </motion.div>
 
         {currentWf?.workflow_status === "Pending Automation" && (

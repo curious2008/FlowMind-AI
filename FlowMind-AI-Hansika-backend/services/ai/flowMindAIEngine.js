@@ -14,7 +14,11 @@ const { planWorkflow } = require("./workflowPlanner");
 const { generateDepartmentTasks } = require("./taskGenerator");
 const { generateRecommendations } = require("./recommendationEngine");
 const { generateDocuments } = require("./documentGenerator");
+const { analyzeApprovals } = require("./approvalAgent");
+const { generateNotifications } = require("./notificationAgent");
+const { evaluateAnalytics } = require("./analyticsAgent");
 const { AIValidationError } = require("./aiErrors");
+const { WORKFLOW_CATALOG } = require("../../constants/workflowCatalog");
 const {
   generateRequestId,
   logExecutionStart,
@@ -136,9 +140,19 @@ const buildSuccessResponse = ({
   departmentTasks,
   recommendations,
   documents,
+  approvals,
+  notifications,
+  analytics,
 }) => ({
   success: true,
   workflow,
+  implemented: true,
+  workflowDetection: {
+    intent: workflowDetection.intent || "EmployeeOnboarding",
+    confidence: workflowDetection.confidence,
+    reason: workflowDetection.reason || workflowDetection.reasoning,
+    workflow: workflowDetection.displayName,
+  },
   summary: buildSummary({
     extractedInformation: informationExtraction.extractedInformation,
     workflowPlan,
@@ -152,6 +166,9 @@ const buildSuccessResponse = ({
   departmentTasks,
   recommendations,
   documents,
+  approvals,
+  notifications,
+  analytics,
   metadata: buildMetadata(),
 });
 
@@ -391,6 +408,24 @@ const processCommand = async (command) => {
       recommendations,
     });
 
+    failedStep = "approvalAnalysis";
+    const approvals = await analyzeApprovals({
+      workflow,
+      extractedInformation: informationExtraction.extractedInformation,
+    });
+
+    failedStep = "notificationGeneration";
+    const notifications = await generateNotifications({
+      workflow,
+      extractedInformation: informationExtraction.extractedInformation,
+    });
+
+    failedStep = "analyticsEvaluation";
+    const analytics = await evaluateAnalytics({
+      workflow,
+      extractedInformation: informationExtraction.extractedInformation,
+    });
+
     const result = buildSuccessResponse({
       workflow,
       informationExtraction,
@@ -399,6 +434,9 @@ const processCommand = async (command) => {
       departmentTasks,
       recommendations,
       documents,
+      approvals,
+      notifications,
+      analytics,
     });
 
     logExecutionSuccess(requestId, {

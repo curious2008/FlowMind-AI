@@ -14,7 +14,12 @@ import { dashboardAPI } from '../services/api'
 const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
 const stagger = { show: { transition: { staggerChildren: 0.07 } } }
 
-const STAT_ICONS = { 'Total Employees': Users, 'Pending Onboarding': Clock, 'Completed': CheckCircle, 'Rejected': XCircle }
+const STAT_ICONS = {
+  'Total Employees': Users,
+  'Running Workflows': Clock,
+  'Completed Workflows': CheckCircle,
+  'Pending Approvals': XCircle
+};
 
 const quickActions = [
   { label: 'Register Employee', icon: UserPlus, to: '/register-employee', color: 'text-blue-600', bg: 'bg-blue-50 hover:bg-blue-100' },
@@ -161,8 +166,8 @@ export default function HRDashboard() {
         </motion.div>
       </motion.div>
 
-      {/* Activities + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* Activities + Quick Actions + Enterprise Workflows */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card>
           <Card.Header border>
             <Card.Title>Recent Activities</Card.Title>
@@ -204,6 +209,43 @@ export default function HRDashboard() {
                 <ArrowRight size={14} className="text-slate-300 group-hover:text-slate-500 transition-colors flex-shrink-0" />
               </Link>
             ))}
+          </div>
+        </Card>
+
+        <Card>
+          <Card.Header border>
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} className="text-purple-600 animate-pulse" />
+              <Card.Title>Enterprise Workflows</Card.Title>
+            </div>
+          </Card.Header>
+          <div className="space-y-4">
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Implemented</p>
+              <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                <span className="text-xs font-semibold text-emerald-800">Employee Onboarding</span>
+                <Badge variant="success" className="text-[9px] px-1.5 py-0.5">Active</Badge>
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Prototype Ready</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  "Leave",
+                  "Payroll",
+                  "Recruitment",
+                  "Finance",
+                  "IT Assets",
+                  "Meetings",
+                  "Tasks"
+                ].map((proto) => (
+                  <div key={proto} className="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 border border-slate-100 hover:bg-slate-100 transition-colors">
+                    <span className="text-[11px] font-medium text-slate-600">{proto}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </Card>
       </div>

@@ -5,38 +5,39 @@ const { supabase } = require("../supabase/client");
  */
 const getStats = async () => {
   // 1. Total Employees
-  const { count: total, error: err1 } = await supabase
+  const { count: totalEmployees } = await supabase
     .from('employees')
     .select('*', { count: 'exact', head: true });
 
-  // 2. Pending Onboarding
-  const { count: pending, error: err2 } = await supabase
-    .from('employees')
+  // 2. Running Workflows
+  const { count: runningWorkflows } = await supabase
+    .from('workflows')
     .select('*', { count: 'exact', head: true })
-    .in('employee_status', ['Pending', 'In Progress', 'active', 'pending']);
+    .in('workflow_status', ['In Progress', 'Pending Automation', 'active', 'Running']);
 
-  // 3. Completed
-  const { count: completed, error: err3 } = await supabase
-    .from('employees')
+  // 3. Completed Workflows
+  const { count: completedWorkflows } = await supabase
+    .from('workflows')
     .select('*', { count: 'exact', head: true })
-    .in('employee_status', ['Completed', 'completed']);
+    .in('workflow_status', ['Completed', 'completed']);
 
-  // 4. Rejected / Terminated
-  const { count: rejected, error: err4 } = await supabase
-    .from('employees')
+  // 4. Pending Approvals
+  const { count: pendingApprovals } = await supabase
+    .from('tasks')
     .select('*', { count: 'exact', head: true })
-    .in('employee_status', ['Rejected', 'rejected', 'Exit']);
+    .ilike('task_name', '%approval%')
+    .eq('status', 'Pending');
 
-  const finalTotal = total ?? 0;
-  const finalPending = pending ?? 0;
-  const finalCompleted = completed ?? 0;
-  const finalRejected = rejected ?? 0;
+  const finalTotal = totalEmployees ?? 0;
+  const finalRunning = runningWorkflows ?? 0;
+  const finalCompleted = completedWorkflows ?? 0;
+  const finalApprovals = pendingApprovals ?? 0;
 
   return [
     { label: 'Total Employees', value: finalTotal, trend: '+100%', up: true, color: 'blue', bg: 'bg-blue-50' },
-    { label: 'Pending Onboarding', value: finalPending, trend: '0%', up: true, color: 'amber', bg: 'bg-amber-50' },
-    { label: 'Completed', value: finalCompleted, trend: '0%', up: true, color: 'emerald', bg: 'bg-emerald-50' },
-    { label: 'Rejected', value: finalRejected, trend: '0%', up: false, color: 'red', bg: 'bg-red-50' }
+    { label: 'Running Workflows', value: finalRunning, trend: '0%', up: true, color: 'amber', bg: 'bg-amber-50' },
+    { label: 'Completed Workflows', value: finalCompleted, trend: '0%', up: true, color: 'emerald', bg: 'bg-emerald-50' },
+    { label: 'Pending Approvals', value: finalApprovals, trend: '0%', up: false, color: 'red', bg: 'bg-red-50' }
   ];
 };
 

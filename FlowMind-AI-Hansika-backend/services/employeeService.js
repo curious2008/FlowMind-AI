@@ -156,13 +156,13 @@ const createEmployee = async (payload) => {
 
   if (error) throw error;
 
-  // Trigger background document generation
+  // Trigger background document generation and n8n automation pipeline
   if (linkedWorkflowId) {
     documentService.generateAllOnboardingDocuments(data.id, linkedWorkflowId, data)
-      .catch((err) => console.error("Error generating onboarding documents in background:", err));
-    
-    workflowService.triggerN8nAutomation(data.id, linkedWorkflowId, data)
-      .catch((err) => console.error("Error triggering n8n automation in background:", err));
+      .then(() => {
+        return workflowService.triggerN8nAutomation(data.id, linkedWorkflowId, data);
+      })
+      .catch((err) => console.error("Error in onboarding background automation pipeline:", err));
   }
 
   return data;

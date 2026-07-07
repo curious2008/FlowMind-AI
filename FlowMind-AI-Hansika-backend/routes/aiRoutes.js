@@ -5,6 +5,7 @@ const { validateChat, validateAgentId, validateAgentStatus } = require('../valid
 const { authenticate } = require('../middlewares/auth.middleware');
 
 // Routes definition
+router.get('/catalog', authenticate, aiController.getWorkflowCatalog);
 router.post('/process', authenticate, aiController.processCommand);
 router.post('/chat', authenticate, validateChat, aiController.chat);
 router.post('/parse', authenticate, aiController.parseCommand);
